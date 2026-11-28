@@ -216,17 +216,20 @@ function prepare(text, opts) {
 /**
  * Static brat image.
  * @param {string} text
- * @param {BratOptions & { format?: 'webp'|'png' }} [opts]
+ * @param {BratOptions & { format?: 'webp'|'png', quality?: number, signal?: AbortSignal }} [opts]
  * @returns {Promise<Buffer>}  WebP sticker (with metadata) or PNG
  */
 export async function brat(text, opts = {}) {
+    opts.signal?.throwIfAborted();
     const clean = prepare(text, opts);
     const canvas = createCanvas(SIZE, SIZE);
     const ctx = canvas.getContext('2d');
     paint(ctx, layoutText(ctx, clean), resolveBackground(opts.background), opts.color || '#000000');
     const img = sharp(rgba(ctx), { raw: { width: SIZE, height: SIZE, channels: 4 } }).blur(opts.blur ?? BLUR);
+    opts.signal?.throwIfAborted();
     if (opts.format === 'png') return img.png().toBuffer();
     const out = await img.webp({ quality: opts.quality ?? 80 }).toBuffer();
+    opts.signal?.throwIfAborted();
     return opts.metadata === false ? out : addStickerMetadata(out, opts);
 }
 
@@ -318,6 +321,21 @@ export async function bratAnimated(text, opts = {}) {
         if (out.length <= maxBytes) break;
     }
     return opts.metadata === false ? out : addStickerMetadata(out, opts);
+}
+
+/**
+ * Renders a brat and writes it to a file.
+ * @param {string} text
+ * @param {string} file  output path
+ * @param {BratOptions & { animated?: boolean, format?: 'webp'|'png', maxBytes?: number, signal?: AbortSignal }} [opts]
+ * @returns {Promise<{ file: string, bytes: number }>}
+ */
+export async function bratFile(text, file, opts = {}) {
+    if (!file) throw new Error('brat-sticker: missing output file');
+    const { animated, ...rest } = opts;
+    const buffer = animated ? await bratAnimated(text, rest) : await brat(text, rest);
+    await fs.promises.writeFile(file, buffer);
+    return { file, bytes: buffer.length };
 }
 
 /**

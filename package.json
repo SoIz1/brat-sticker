@@ -1,6 +1,6 @@
 {
   "name": "brat-sticker",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Brat-style stickers and images (static and animated) generated locally, ready for WhatsApp bots.",
   "repository": {
     "type": "git",

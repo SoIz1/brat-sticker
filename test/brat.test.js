@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { brat, bratAnimated, cleanText, animationSteps } from '../index.js';
+import { execFileSync } from 'node:child_process';
+import { brat, bratAnimated, bratFile, cleanText, animationSteps } from '../index.js';
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'out');
 fs.mkdirSync(OUT, { recursive: true });
@@ -56,4 +57,25 @@ test('abort signal cancels the animation', async () => {
     const ctrl = new AbortController();
     ctrl.abort();
     await assert.rejects(bratAnimated('hola mundo', { signal: ctrl.signal }));
+    await assert.rejects(brat('hola mundo', { signal: ctrl.signal }));
+});
+
+test('bratFile writes static and animated files', async () => {
+    const still = await bratFile('al archivo', path.join(OUT, 'file.png'), { format: 'png' });
+    assert.equal((await sharp(still.file).metadata()).format, 'png');
+    assert.equal(fs.statSync(still.file).size, still.bytes);
+
+    const anim = await bratFile('al archivo animado', path.join(OUT, 'file-anim.webp'), { animated: true });
+    assert.ok((await sharp(anim.file, { animated: true }).metadata()).pages > 1);
+});
+
+test('cli: text from stdin, options and version', () => {
+    const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'brat.js');
+    const out = path.join(OUT, 'cli.webp');
+    execFileSync(process.execPath, [cli, '-o', out, '-c', '#ff0066', '--pack', 'Mi pack', '--author', 'yo'], { input: 'desde la terminal' });
+    const buf = fs.readFileSync(out);
+    assert.ok(buf.includes(Buffer.from('Mi pack')));
+
+    const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    assert.equal(execFileSync(process.execPath, [cli, '--version']).toString().trim(), pkg.version);
 });

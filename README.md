@@ -28,6 +28,8 @@ const sticker = await brat('esto es un brat');                       // WebP 512
 const verde   = await brat('fondo verde', { background: 'green' });
 const png     = await brat('como imagen', { format: 'png' });
 const animado = await bratAnimated('las palabras salen una por una');
+
+await bratFile('directo a un archivo', 'brat.webp', { animated: true });
 ```
 
 ### Con Baileys
@@ -76,12 +78,14 @@ Sin fuente de emoji, el texto sale bien, pero los emoji no se ven.
 | `packId` | `'brat-sticker'` | id del paquete |
 | `emojis` | `['🟩']` | emoji del sticker |
 | `maxBytes` | `491520` | solo `bratAnimated()`: peso máximo |
-| `signal` | | solo `bratAnimated()`: `AbortSignal` para cancelar |
+| `signal` | | `AbortSignal` para cancelar |
+| `animated` | `false` | solo `bratFile()`: generar el animado |
 
 Si tu bot genera muchas animaciones a la vez, ponlas en una fila (por ejemplo con `p-limit`): cada animado ocupa la CPU unos cientos de milisegundos.
 
 ### Otras funciones
 
+- `bratFile(texto, ruta, opciones)`: lo genera y lo guarda; devuelve `{ file, bytes }`.
 - `cleanText(texto, { lowercase })`: el texto como lo va a dibujar.
 - `animationSteps(texto)`: lo que muestra cada cuadro del animado.
 - `addStickerMetadata(webp, { pack, author, packId, emojis })`: agrega los datos del paquete a cualquier WebP.
@@ -93,7 +97,18 @@ Si tu bot genera muchas animaciones a la vez, ponlas en una fila (por ejemplo co
 npx brat-sticker "hola mundo"                  # brat.webp
 npx brat-sticker "hola mundo" --png            # brat.png
 npx brat-sticker "hola mundo" -a -g -o hola.webp   # animado, fondo verde
+npx brat-sticker "rosa" -c "#ff0066" --pack "Mi pack" --author yo
+echo "desde otro programa" | npx brat-sticker -a
 ```
+
+`npx brat-sticker --help` muestra todas las opciones.
+
+## Novedades
+
+**1.1.0**
+- `bratFile()` genera el sticker y lo guarda en un archivo en un solo paso.
+- `brat()` también acepta `signal` para cancelar.
+- En la terminal: `--color`, `--pack`, `--author`, `--version` y el texto se puede pasar por la entrada estándar.
 
 ## English
 

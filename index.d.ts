@@ -26,6 +26,13 @@ export interface BratStaticOptions extends BratOptions {
     format?: 'webp' | 'png';
     /** WebP quality. Default 80. */
     quality?: number;
+    /** Cancel the render. */
+    signal?: AbortSignal;
+}
+
+export interface BratFileOptions extends BratStaticOptions, BratAnimatedOptions {
+    /** Render the animated version. Default false. */
+    animated?: boolean;
 }
 
 export interface BratAnimatedOptions extends BratOptions {
@@ -46,6 +53,7 @@ export const BACKGROUNDS: Readonly<{ white: string; green: string }>;
 
 export function brat(text: string, opts?: BratStaticOptions): Promise<Buffer>;
 export function bratAnimated(text: string, opts?: BratAnimatedOptions): Promise<Buffer>;
+export function bratFile(text: string, file: string, opts?: BratFileOptions): Promise<{ file: string; bytes: number }>;
 export function setEmojiFont(file: string): void;
 export function cleanText(text: string, opts?: { lowercase?: boolean }): string;
 export function animationSteps(text: string, sizeOf?: ((t: string) => number) | null): AnimationStep[];
