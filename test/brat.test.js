@@ -60,6 +60,26 @@ test('abort signal cancels the animation', async () => {
     await assert.rejects(brat('hola mundo', { signal: ctrl.signal }));
 });
 
+test('custom size and jpeg', async () => {
+    const big = await brat('para redes sociales', { size: 1080, format: 'jpeg' });
+    const meta = await sharp(big).metadata();
+    assert.equal(meta.format, 'jpeg');
+    assert.equal(meta.width, 1080);
+    assert.equal(meta.height, 1080);
+    save('big.jpg', big);
+    await assert.rejects(brat('hola', { size: 10 }));
+    await assert.rejects(bratAnimated('hola', { size: 2048 }));
+});
+
+test('animated gif', async () => {
+    const gif = await bratAnimated('esto sale en gif', { format: 'gif', size: 400, background: 'green' });
+    const meta = await sharp(gif, { animated: true }).metadata();
+    assert.equal(meta.format, 'gif');
+    assert.equal(meta.width, 400);
+    assert.ok(meta.pages > 1);
+    save('animated.gif', gif);
+});
+
 test('bratFile writes static and animated files', async () => {
     const still = await bratFile('al archivo', path.join(OUT, 'file.png'), { format: 'png' });
     assert.equal((await sharp(still.file).metadata()).format, 'png');

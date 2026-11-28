@@ -5,7 +5,9 @@ export interface BratOptions {
     color?: string;
     /** Lowercase the text like the original style. Default true. */
     lowercase?: boolean;
-    /** Blur radius. Default 2.2. */
+    /** Width and height in pixels. Default 512 (WhatsApp sticker size). Up to 2048, or 1024 animated. */
+    size?: number;
+    /** Blur radius at 512 px; scales with `size`. Default 2.2. */
     blur?: number;
     /** Maximum characters. Default 300. */
     maxChars?: number;
@@ -23,23 +25,27 @@ export interface BratOptions {
 
 export interface BratStaticOptions extends BratOptions {
     /** Default 'webp'. */
-    format?: 'webp' | 'png';
-    /** WebP quality. Default 80. */
+    format?: 'webp' | 'png' | 'jpeg';
+    /** WebP quality (default 80) or JPEG quality (default 90). */
     quality?: number;
     /** Cancel the render. */
     signal?: AbortSignal;
 }
 
-export interface BratFileOptions extends BratStaticOptions, BratAnimatedOptions {
-    /** Render the animated version. Default false. */
-    animated?: boolean;
-}
-
 export interface BratAnimatedOptions extends BratOptions {
-    /** Lower the quality until the file fits. Default 491520 (480 KB). */
+    /** 'webp' (sticker) or 'gif' (Discord, Telegram, web…). Default 'webp'. */
+    format?: 'webp' | 'gif';
+    /** Lower the quality until the file fits. Default 491520 (480 KB) for WebP, no limit for GIF. */
     maxBytes?: number;
     /** Cancel the render. */
     signal?: AbortSignal;
+}
+
+export interface BratFileOptions extends Omit<BratStaticOptions, 'format'>, Omit<BratAnimatedOptions, 'format'> {
+    /** Render the animated version. Default false. */
+    animated?: boolean;
+    /** 'webp', 'png' or 'jpeg' when static; 'webp' or 'gif' when animated. */
+    format?: 'webp' | 'png' | 'jpeg' | 'gif';
 }
 
 export interface AnimationStep {
@@ -49,6 +55,8 @@ export interface AnimationStep {
 }
 
 export const MAX_CHARS: number;
+export const MAX_SIZE: number;
+export const MAX_ANIMATED_SIZE: number;
 export const BACKGROUNDS: Readonly<{ white: string; green: string }>;
 
 export function brat(text: string, opts?: BratStaticOptions): Promise<Buffer>;

@@ -1,15 +1,16 @@
 # brat-sticker
 
-Stickers e imágenes estilo **brat** (fijos y animados), hechos en tu propio servidor: sin APIs externas, sin esperas y sin límites de uso. Listos para bots de WhatsApp (Baileys y similares) o cualquier proyecto de Node.
+Imágenes estilo **brat** (fijas y animadas) generadas en tu propio código: sin APIs externas, sin esperas y sin límites de uso. Sirven para bots de WhatsApp, Discord o Telegram, para publicar en redes, para una web o para la terminal.
 
-*Brat-style stickers and images (static and animated) generated locally, no external API. [English below](#english).*
+*Brat-style images (static and animated) generated locally, no external API: stickers, GIFs, PNG or JPEG for any project. [English below](#english).*
 
 - La letra se ajusta sola al tamaño más grande que cabe y los renglones van justificados, como el original.
 - **Animado**: las palabras aparecen una por una y la letra se va achicando; si el texto es largo, sigue en otra "hoja".
 - Una sola palabra se anima letra por letra.
 - Emoji a color, saltos de línea respetados y palabras larguísimas partidas en vez de dejar la letra diminuta.
-- WebP con los datos del paquete de stickers (nombre y autor) o PNG.
-- El animado baja su calidad sola hasta pesar menos de 480 KB (WhatsApp no acepta stickers animados de más de 500 KB).
+- Salida en WebP, PNG o JPEG; el animado, en WebP o GIF.
+- Del tamaño que quieras: 512 px de fábrica (el de los stickers), 1080 px para redes, hasta 2048 px.
+- Para stickers: el WebP lleva los datos del paquete (nombre y autor) y el animado baja su calidad solo hasta pesar menos de 480 KB, el límite de WhatsApp.
 
 ## Instalación
 
@@ -28,11 +29,13 @@ const sticker = await brat('esto es un brat');                       // WebP 512
 const verde   = await brat('fondo verde', { background: 'green' });
 const png     = await brat('como imagen', { format: 'png' });
 const animado = await bratAnimated('las palabras salen una por una');
+const gif     = await bratAnimated('para discord', { format: 'gif' });
+const post    = await brat('para instagram', { size: 1080, format: 'jpeg' });
 
 await bratFile('directo a un archivo', 'brat.webp', { animated: true });
 ```
 
-### Con Baileys
+### Bot de WhatsApp (Baileys)
 
 ```js
 import { brat, bratAnimated } from 'brat-sticker';
@@ -40,6 +43,29 @@ import { brat, bratAnimated } from 'brat-sticker';
 const texto = args.join(' ');
 const webp = await bratAnimated(texto, { pack: 'Mi Bot', author: 'yo' });
 await sock.sendMessage(m.key.remoteJid, { sticker: webp }, { quoted: m });
+```
+
+### Bot de Discord (discord.js)
+
+```js
+import { AttachmentBuilder } from 'discord.js';
+import { bratAnimated } from 'brat-sticker';
+
+const gif = await bratAnimated(texto, { format: 'gif', size: 320 });
+await message.reply({ files: [new AttachmentBuilder(gif, { name: 'brat.gif' })] });
+```
+
+### Servidor web
+
+```js
+import http from 'node:http';
+import { brat } from 'brat-sticker';
+
+http.createServer(async (req, res) => {
+    const texto = new URL(req.url, 'http://x').searchParams.get('t') || 'brat';
+    res.writeHead(200, { 'Content-Type': 'image/png' });
+    res.end(await brat(texto, { format: 'png' }));
+}).listen(3000); // http://localhost:3000/?t=hola
 ```
 
 ### CommonJS
@@ -69,15 +95,16 @@ Sin fuente de emoji, el texto sale bien, pero los emoji no se ven.
 | `background` | `'white'` | `'white'`, `'green'` o cualquier color CSS (`'#ff66cc'`) |
 | `color` | `'#000000'` | color del texto |
 | `lowercase` | `true` | pasar el texto a minúsculas, como el original |
-| `blur` | `2.2` | desenfoque |
+| `size` | `512` | ancho y alto en píxeles (64 a 2048; animado hasta 1024) |
+| `blur` | `2.2` | desenfoque (crece con `size`) |
 | `maxChars` | `300` | más largo lanza un error |
-| `format` | `'webp'` | solo `brat()`: `'webp'` o `'png'` |
-| `quality` | `80` | solo `brat()`: calidad del WebP |
+| `format` | `'webp'` | `brat()`: `'webp'`, `'png'` o `'jpeg'`; `bratAnimated()`: `'webp'` o `'gif'` |
+| `quality` | `80` | solo `brat()`: calidad del WebP (del JPEG, 90) |
 | `metadata` | `true` | agregar los datos del paquete de stickers al WebP |
 | `pack`, `author` | `''` | nombre y autor del paquete de stickers |
 | `packId` | `'brat-sticker'` | id del paquete |
 | `emojis` | `['🟩']` | emoji del sticker |
-| `maxBytes` | `491520` | solo `bratAnimated()`: peso máximo |
+| `maxBytes` | `491520` | solo `bratAnimated()`: peso máximo (en GIF, sin límite si no lo pones) |
 | `signal` | | `AbortSignal` para cancelar |
 | `animated` | `false` | solo `bratFile()`: generar el animado |
 
@@ -97,6 +124,8 @@ Si tu bot genera muchas animaciones a la vez, ponlas en una fila (por ejemplo co
 npx brat-sticker "hola mundo"                  # brat.webp
 npx brat-sticker "hola mundo" --png            # brat.png
 npx brat-sticker "hola mundo" -a -g -o hola.webp   # animado, fondo verde
+npx brat-sticker "hola mundo" -o hola.gif          # GIF animado
+npx brat-sticker "hola mundo" -s 1080 -o post.jpg  # 1080×1080 para redes
 npx brat-sticker "rosa" -c "#ff0066" --pack "Mi pack" --author yo
 echo "desde otro programa" | npx brat-sticker -a
 ```
@@ -104,6 +133,11 @@ echo "desde otro programa" | npx brat-sticker -a
 `npx brat-sticker --help` muestra todas las opciones.
 
 ## Novedades
+
+**1.2.0**
+- Opción `size` para cualquier tamaño (por ejemplo 1080 para redes).
+- Animado en GIF (`format: 'gif'`) y fijo en JPEG (`format: 'jpeg'`).
+- En la terminal, `--size`, `--gif` y `--jpg`; el formato también sale de la extensión del archivo (`-o hola.gif`).
 
 **1.1.0**
 - `bratFile()` genera el sticker y lo guarda en un archivo en un solo paso.
@@ -115,12 +149,13 @@ echo "desde otro programa" | npx brat-sticker -a
 ```js
 import { brat, bratAnimated, setEmojiFont } from 'brat-sticker';
 
-const sticker = await brat('this is brat', { background: 'green' }); // 512×512 WebP
-const animated = await bratAnimated('words appear one by one');       // animated WebP ≤ 480 KB
-const png = await brat('as an image', { format: 'png' });
+const sticker = await brat('this is brat', { background: 'green' });       // 512×512 WebP sticker
+const animated = await bratAnimated('words appear one by one');             // animated WebP ≤ 480 KB
+const gif = await bratAnimated('for discord', { format: 'gif' });            // animated GIF
+const post = await brat('for social media', { size: 1080, format: 'jpeg' }); // 1080×1080 JPEG
 ```
 
-Text auto-fits at the largest size, lines are justified, emoji are supported (point `setEmojiFont` to a color emoji font such as Noto Color Emoji if your server has none) and WebP output carries WhatsApp sticker pack metadata. See the options table above.
+Use it in WhatsApp, Discord or Telegram bots, web servers, scripts or the command line. Text auto-fits at the largest size, lines are justified and emoji are supported (point `setEmojiFont` to a color emoji font such as Noto Color Emoji if your server has none). WebP output carries WhatsApp sticker pack metadata. See the options table above.
 
 ## Licencia
 

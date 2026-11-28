@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import path from 'node:path';
 import { bratFile, setEmojiFont } from '../index.js';
 
 const args = process.argv.slice(2);
@@ -30,14 +31,16 @@ function fail(message) {
 const HELP = `Usage: brat-sticker "text" [options]
        echo "text" | brat-sticker [options]
 
-  -o, --out <file>      output file (default brat.webp / brat.png)
+  -o, --out <file>      output file; .webp, .png, .jpg or .gif (default brat.webp)
   -a, --animated        words appear one by one
   -g, --green           green background
   -b, --bg <color>      any background color
   -c, --color <color>   text color
+  -s, --size <px>       width and height (default 512)
       --pack <name>     sticker pack name
       --author <name>   sticker pack author
-      --png             PNG instead of WebP (static only)
+      --png, --jpg      PNG or JPEG instead of WebP (static)
+      --gif             GIF instead of WebP (animated)
       --emoji-font <f>  color emoji font to use
   -v, --version         show the version
   -h, --help            show this help`;
@@ -55,9 +58,12 @@ if (flag('-h', '--help')) {
 const animated = flag('-a', '--animated');
 const green = flag('-g', '--green');
 const png = flag('--png');
+const jpg = flag('--jpg', '--jpeg');
+const gif = flag('--gif');
 const out = value('-o', '--out');
 const bg = value('-b', '--bg');
 const color = value('-c', '--color');
+const size = value('-s', '--size');
 const pack = value('--pack');
 const author = value('--author');
 const emojiFont = value('--emoji-font');
@@ -71,15 +77,16 @@ if (!text.trim()) {
 
 try {
     if (emojiFont) setEmojiFont(emojiFont);
-    const opts = {
-        animated,
-        background: bg || (green ? 'green' : 'white'),
-        format: png && !animated ? 'png' : 'webp'
-    };
+    const ext = out ? path.extname(out).slice(1).toLowerCase() : '';
+    const wanted = gif ? 'gif' : png ? 'png' : jpg ? 'jpeg' : ({ gif: 'gif', png: 'png', jpg: 'jpeg', jpeg: 'jpeg' })[ext] || 'webp';
+    const isAnimated = animated || wanted === 'gif';
+    const format = isAnimated && wanted !== 'gif' ? 'webp' : wanted;
+    const opts = { animated: isAnimated, background: bg || (green ? 'green' : 'white'), format };
     if (color) opts.color = color;
+    if (size) opts.size = Number(size);
     if (pack) opts.pack = pack;
     if (author) opts.author = author;
-    const file = out || (opts.format === 'png' ? 'brat.png' : 'brat.webp');
+    const file = out || `brat.${format === 'jpeg' ? 'jpg' : format}`;
     const { bytes } = await bratFile(text, file, opts);
     console.log(`${file} (${Math.round(bytes / 1024)} KB)`);
 } catch (e) {

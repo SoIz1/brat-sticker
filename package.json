@@ -1,7 +1,7 @@
 {
   "name": "brat-sticker",
-  "version": "1.1.0",
-  "description": "Brat-style stickers and images (static and animated) generated locally, ready for WhatsApp bots.",
+  "version": "1.2.0",
+  "description": "Brat-style images (static and animated) generated locally: stickers, GIFs, PNG or JPEG for bots, websites and scripts.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/SoIz1/brat-sticker.git"
@@ -31,13 +31,20 @@
   },
   "keywords": [
     "brat",
+    "brat-generator",
     "sticker",
-    "whatsapp",
-    "baileys",
-    "webp",
-    "canvas",
+    "gif",
     "image",
-    "generator"
+    "image-generator",
+    "meme",
+    "text-to-image",
+    "canvas",
+    "webp",
+    "whatsapp",
+    "discord",
+    "telegram",
+    "baileys",
+    "cli"
   ],
   "author": "SoIz1",
   "license": "MIT",

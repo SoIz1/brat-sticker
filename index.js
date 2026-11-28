@@ -20,6 +20,8 @@ const BLUR = 2.2;
 const FONT = 'BratText, BratEmoji';
 
 export const MAX_CHARS = 300;
+export const MAX_SIZE = 2048;
+export const MAX_ANIMATED_SIZE = 1024; // every frame is kept in memory before encoding
 export const BACKGROUNDS = Object.freeze({ white: '#FFFFFF', green: '#8ACE00' });
 
 const WORD_MS = 500;
@@ -167,22 +169,38 @@ function layoutText(ctx, text, maxSize = MAX_FONT) {
     return { size: best.size, placed };
 }
 
-function paint(ctx, lay, bg, color) {
+function paint(ctx, lay, bg, color, scale = 1) {
+    const px = ctx.canvas.width;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, SIZE, SIZE);
+    ctx.fillRect(0, 0, px, px);
     ctx.fillStyle = color;
     ctx.textBaseline = 'top';
     ctx.font = `${lay.size}px ${FONT}`;
     const lift = lay.size * 0.06; // the font box has extra room on top
     for (const p of lay.placed) {
-        ctx.setTransform(NARROW, 0, 0, 1, p.x, p.y - lift);
+        ctx.setTransform(NARROW * scale, 0, 0, scale, p.x * scale, (p.y - lift) * scale);
         ctx.fillText(p.w, 0, 0);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-const rgba = (ctx) => Buffer.from(ctx.getImageData(0, 0, SIZE, SIZE).data.buffer);
+const rgba = (ctx) => {
+    const px = ctx.canvas.width;
+    return Buffer.from(ctx.getImageData(0, 0, px, px).data.buffer);
+};
+
+function resolveSize(size, max) {
+    if (size == null) return SIZE;
+    const n = Number(size);
+    if (!Number.isInteger(n) || n < 64 || n > max) throw new Error(`brat-sticker: size must be a whole number between 64 and ${max}`);
+    return n;
+}
+
+function blurred(img, opts, scale) {
+    const sigma = (opts.blur ?? BLUR) * scale;
+    return sigma >= 0.3 ? img.blur(sigma) : img;
+}
 
 /**
  * Adds WhatsApp sticker metadata (pack name, author, emojis) without re-encoding.
@@ -216,18 +234,21 @@ function prepare(text, opts) {
 /**
  * Static brat image.
  * @param {string} text
- * @param {BratOptions & { format?: 'webp'|'png', quality?: number, signal?: AbortSignal }} [opts]
- * @returns {Promise<Buffer>}  WebP sticker (with metadata) or PNG
+ * @param {BratOptions & { format?: 'webp'|'png'|'jpeg', quality?: number, signal?: AbortSignal }} [opts]
+ * @returns {Promise<Buffer>}  WebP sticker (with metadata), PNG or JPEG
  */
 export async function brat(text, opts = {}) {
     opts.signal?.throwIfAborted();
     const clean = prepare(text, opts);
-    const canvas = createCanvas(SIZE, SIZE);
+    const px = resolveSize(opts.size, MAX_SIZE);
+    const scale = px / SIZE;
+    const canvas = createCanvas(px, px);
     const ctx = canvas.getContext('2d');
-    paint(ctx, layoutText(ctx, clean), resolveBackground(opts.background), opts.color || '#000000');
-    const img = sharp(rgba(ctx), { raw: { width: SIZE, height: SIZE, channels: 4 } }).blur(opts.blur ?? BLUR);
+    paint(ctx, layoutText(ctx, clean), resolveBackground(opts.background), opts.color || '#000000', scale);
+    const img = blurred(sharp(rgba(ctx), { raw: { width: px, height: px, channels: 4 } }), opts, scale);
     opts.signal?.throwIfAborted();
     if (opts.format === 'png') return img.png().toBuffer();
+    if (opts.format === 'jpeg' || opts.format === 'jpg') return img.jpeg({ quality: opts.quality ?? 90 }).toBuffer();
     const out = await img.webp({ quality: opts.quality ?? 80 }).toBuffer();
     opts.signal?.throwIfAborted();
     return opts.metadata === false ? out : addStickerMetadata(out, opts);
@@ -286,14 +307,17 @@ export function animationSteps(text, sizeOf = null) {
 /**
  * Animated brat: words appear one by one.
  * @param {string} text
- * @param {BratOptions & { maxBytes?: number, signal?: AbortSignal }} [opts]
- * @returns {Promise<Buffer>}  animated WebP sticker (with metadata)
+ * @param {BratOptions & { format?: 'webp'|'gif', maxBytes?: number, signal?: AbortSignal }} [opts]
+ * @returns {Promise<Buffer>}  animated WebP sticker (with metadata) or GIF
  */
 export async function bratAnimated(text, opts = {}) {
     const clean = prepare(text, opts);
     const bg = resolveBackground(opts.background);
     const color = opts.color || '#000000';
-    const canvas = createCanvas(SIZE, SIZE);
+    const gif = opts.format === 'gif';
+    const px = resolveSize(opts.size, MAX_ANIMATED_SIZE);
+    const scale = px / SIZE;
+    const canvas = createCanvas(px, px);
     const ctx = canvas.getContext('2d');
 
     const steps = animationSteps(clean, (t) => layoutText(ctx, t).size);
@@ -304,30 +328,32 @@ export async function bratAnimated(text, opts = {}) {
         if (s.page !== prevPage) { prevSize = MAX_FONT; prevPage = s.page; }
         const lay = layoutText(ctx, s.text, prevSize);
         prevSize = lay.size;
-        paint(ctx, lay, bg, color);
+        paint(ctx, lay, bg, color, scale);
         raws.push(rgba(ctx));
     }
     const delay = steps.map(s => s.ms);
     const frames = Buffer.concat(raws);
-    const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
+    const maxBytes = opts.maxBytes ?? (gif ? Infinity : DEFAULT_MAX_BYTES);
+    const tries = gif ? [256, 128, 64, 32] : [70, 50, 30];
 
     let out;
-    for (const quality of [70, 50, 30]) {
+    for (const level of tries) {
         opts.signal?.throwIfAborted();
-        out = await sharp(frames, { raw: { width: SIZE, height: SIZE * steps.length, channels: 4, pageHeight: SIZE } })
-            .blur(opts.blur ?? BLUR)
-            .webp({ loop: 0, delay, quality, effort: ANIM_EFFORT })
-            .toBuffer();
+        const img = blurred(sharp(frames, { raw: { width: px, height: px * steps.length, channels: 4, pageHeight: px } }), opts, scale);
+        out = await (gif
+            ? img.gif({ loop: 0, delay, colours: level, effort: 3 })
+            : img.webp({ loop: 0, delay, quality: level, effort: ANIM_EFFORT })
+        ).toBuffer();
         if (out.length <= maxBytes) break;
     }
-    return opts.metadata === false ? out : addStickerMetadata(out, opts);
+    return gif || opts.metadata === false ? out : addStickerMetadata(out, opts);
 }
 
 /**
  * Renders a brat and writes it to a file.
  * @param {string} text
  * @param {string} file  output path
- * @param {BratOptions & { animated?: boolean, format?: 'webp'|'png', maxBytes?: number, signal?: AbortSignal }} [opts]
+ * @param {BratOptions & { animated?: boolean, format?: 'webp'|'png'|'jpeg'|'gif', maxBytes?: number, signal?: AbortSignal }} [opts]
  * @returns {Promise<{ file: string, bytes: number }>}
  */
 export async function bratFile(text, file, opts = {}) {
@@ -343,6 +369,7 @@ export async function bratFile(text, file, opts = {}) {
  * @property {'white'|'green'|string} [background]  a preset or any CSS color
  * @property {string} [color]       text color (default black)
  * @property {boolean} [lowercase]  default true
+ * @property {number} [size]        width and height in pixels (default 512)
  * @property {number} [blur]        default 2.2
  * @property {number} [maxChars]    default 300
  * @property {boolean} [metadata]   add sticker metadata to WebP (default true)
