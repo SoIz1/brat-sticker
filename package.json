@@ -1,0 +1,52 @@
+{
+  "name": "brat-sticker",
+  "version": "1.0.1",
+  "description": "Brat-style stickers and images (static and animated) generated locally, ready for WhatsApp bots.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SoIz1/brat-sticker.git"
+  },
+  "homepage": "https://github.com/SoIz1/brat-sticker#readme",
+  "bugs": "https://github.com/SoIz1/brat-sticker/issues",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "bin": {
+    "brat-sticker": "bin/brat.js"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "bin/",
+    "fonts/"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "brat",
+    "sticker",
+    "whatsapp",
+    "baileys",
+    "webp",
+    "canvas",
+    "image",
+    "generator"
+  ],
+  "author": "SoIz1",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.0.3",
+    "node-webpmux": "^3.2.1",
+    "sharp": "^0.34.5 || ^0.35.0"
+  }
+}
